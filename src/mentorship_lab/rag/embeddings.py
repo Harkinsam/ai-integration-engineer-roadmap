@@ -39,10 +39,17 @@ class EmbeddingModel:
         """Load the embedding model (called once on first use)."""
         if self._model is None:
             logger.info("Loading embedding model: %s", rag_settings.embedding_model)
+            try:
+                import torch
+                torch.set_num_threads(1)
+            except Exception:
+                pass
             self._model = SentenceTransformer(
                 rag_settings.embedding_model,
-                device=rag_settings.device,
+                device=rag_settings.device or "cpu",
             )
+            import gc
+            gc.collect()
             logger.info("Embedding model loaded successfully")
         return self._model
 

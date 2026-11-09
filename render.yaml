@@ -8,6 +8,10 @@ services:
     envVars:
       - key: PYTHONPATH
         value: src
+      - key: OMP_NUM_THREADS
+        value: 1
+      - key: TOKENIZERS_PARALLELISM
+        value: false
       - key: PYTHON_VERSION
         value: 3.11.9
       - key: DATABASE_URL

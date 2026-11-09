@@ -12,6 +12,13 @@ Run options:
     uvicorn mentorship_lab.main:app --reload --port 3000
 """
 
+import os
+# Restrict thread pools to 1 to stay within Render 512MB RAM free tier
+os.environ["OMP_NUM_THREADS"] = "1"
+os.environ["MKL_NUM_THREADS"] = "1"
+os.environ["OPENBLAS_NUM_THREADS"] = "1"
+os.environ["TOKENIZERS_PARALLELISM"] = "false"
+
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -56,24 +63,7 @@ async def lifespan(app: FastAPI):
     # Startup: Initialize database (verify connection)
     await init_db()
 
-    # Pre-warm embedding model and ChromaDB so live searches respond immediately
-    try:
-        import asyncio
-        from mentorship_lab.rag.embeddings import get_embedding_model
-        from mentorship_lab.rag.query import get_chroma_client, get_collection
-
-        loop = asyncio.get_running_loop()
-        await loop.run_in_executor(None, lambda: get_embedding_model().encode_single("warmup"))
-        client = get_chroma_client()
-        collection = get_collection(client)
-        if collection.count() == 0:
-            from mentorship_lab.rag.ingest import ingest_products
-            await ingest_products()
-        logging.info("RAG search engine ready: %d products indexed", collection.count())
-    except Exception as e:
-        logging.warning("RAG warmup skipped or failed: %s", e)
-
-    # Application runs here (yield passes control to FastAPI)
+    # Application runs here (yield passes control to FastAPI so port opens immediately)
     yield
 
     # Shutdown: Clean up database connections
