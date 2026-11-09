@@ -38,6 +38,7 @@ class CommerceChatApp {
         this.dismissBannerBtn = document.getElementById('dismissBannerBtn');
 
         this.isProcessing = false;
+        this.chatHistory = [];
 
         this.init();
     }
@@ -45,6 +46,7 @@ class CommerceChatApp {
     init() {
         this.initUniqueSession();
         this.bindEvents();
+        this.loadChatHistory();
         this.checkUrlParams();
         this.loadSavedOrder();
         this.fetchSessionState();
@@ -61,7 +63,10 @@ class CommerceChatApp {
     }
 
     initUniqueSession() {
-        let savedSession = localStorage.getItem('apex_commerce_session');
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlSession = urlParams.get('session_id');
+
+        let savedSession = urlSession || localStorage.getItem('apex_commerce_session');
         if (!savedSession) {
             savedSession = 'sess_' + Math.random().toString(36).substring(2, 9);
         }
@@ -72,6 +77,7 @@ class CommerceChatApp {
                 const val = this.sessionIdInput.value.trim();
                 if (val) {
                     this.setSessionValue(val);
+                    this.loadChatHistory();
                     this.fetchSessionState();
                 }
             });
@@ -82,10 +88,47 @@ class CommerceChatApp {
                 const val = this.mobileSessionInput.value.trim();
                 if (val) {
                     this.setSessionValue(val);
+                    this.loadChatHistory();
                     this.fetchSessionState();
                 }
             });
         }
+    }
+
+    loadChatHistory() {
+        let saved = null;
+        try {
+            saved = localStorage.getItem('apex_commerce_chat_' + this.sessionId);
+            if (!saved) {
+                // If coming back from Flutterwave redirect, check last active session
+                const lastSession = localStorage.getItem('apex_commerce_last_active_session');
+                if (lastSession && lastSession !== this.sessionId) {
+                    const fallback = localStorage.getItem('apex_commerce_chat_' + lastSession);
+                    if (fallback) {
+                        saved = fallback;
+                        localStorage.setItem('apex_commerce_chat_' + this.sessionId, fallback);
+                    }
+                }
+            }
+        } catch (_) {}
+
+        if (saved) {
+            try {
+                this.chatHistory = JSON.parse(saved) || [];
+                if (this.chatHistory.length > 0) {
+                    this.chatMessages.innerHTML = '';
+                    this.chatHistory.forEach(msg => {
+                        this.renderMessage(msg.role, msg.content, msg.toolCalls || [], false);
+                    });
+                    this.scrollToBottom();
+                    return;
+                }
+            } catch (e) {
+                console.error('Failed to parse chat history', e);
+            }
+        }
+        this.chatHistory = [];
+        this.renderEmptyState();
     }
 
     setSessionValue(val) {
@@ -298,7 +341,19 @@ class CommerceChatApp {
         }
     }
 
-    appendMessage(role, content, toolCalls = []) {
+    appendMessage(role, content, toolCalls = [], save = true) {
+        if (save) {
+            if (!this.chatHistory) this.chatHistory = [];
+            this.chatHistory.push({ role, content, toolCalls });
+            try {
+                localStorage.setItem('apex_commerce_chat_' + this.sessionId, JSON.stringify(this.chatHistory));
+                localStorage.setItem('apex_commerce_last_active_session', this.sessionId);
+            } catch (_) {}
+        }
+        this.renderMessage(role, content, toolCalls, true);
+    }
+
+    renderMessage(role, content, toolCalls = [], shouldScroll = true) {
         // Remove empty state or welcome hero if present
         const emptyState = this.chatMessages.querySelector('#chatEmptyState, .empty-state, .welcome-card');
         if (emptyState) {
@@ -344,7 +399,9 @@ class CommerceChatApp {
         row.appendChild(contentWrapper);
 
         this.chatMessages.appendChild(row);
-        this.scrollToBottom();
+        if (shouldScroll) {
+            this.scrollToBottom();
+        }
     }
 
     appendErrorMessage(msg) {
@@ -419,6 +476,11 @@ class CommerceChatApp {
         try {
             await fetch(`/agent/session/${this.sessionId}`, { method: 'DELETE' });
         } catch (_) {}
+
+        try {
+            localStorage.removeItem('apex_commerce_chat_' + this.sessionId);
+        } catch (_) {}
+        this.chatHistory = [];
 
         // Generate a new unique session ID on reset
         const newSession = 'sess_' + Math.random().toString(36).substring(2, 9);

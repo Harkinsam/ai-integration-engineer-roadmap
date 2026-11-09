@@ -88,6 +88,8 @@ class OrderService:
             customer_name=payment_tx.customer_name,
             customer_phone=payment_tx.customer_phone,
             total_amount=payment_tx.amount,
+            subtotal=payment_tx.amount,
+            total=payment_tx.amount,
             currency=payment_tx.currency,
             status=OrderStatus.CONFIRMED,
             payment_tx_id=payment_tx.id,

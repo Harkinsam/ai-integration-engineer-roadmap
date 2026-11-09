@@ -132,9 +132,8 @@ class CartService:
         if not cart:
             raise ValueError("No active cart found")
 
-        # Associate cart with the customer's email as unique user_id
-        if customer_email:
-            cart.user_id = customer_email
+        # Ensure cart retains session linkage
+        cart_session_id = user_id or cart.user_id or customer_email
 
         # Load items with products to verify cart is not empty
         stmt = (
@@ -154,6 +153,7 @@ class CartService:
             customer_email=customer_email,
             customer_name=customer_name,
             customer_phone=customer_phone,
+            metadata={"session_id": cart_session_id},
         )
         response = await payment_service.initiate_payment(request)
 

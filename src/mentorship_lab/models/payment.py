@@ -126,6 +126,8 @@ class Order(Base):
     shipping_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     billing_address: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    subtotal: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)
+    total: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)
     total_amount: Mapped[int] = mapped_column(Integer, nullable=False)  # in naira
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="NGN")
 

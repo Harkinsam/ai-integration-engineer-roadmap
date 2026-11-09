@@ -89,15 +89,17 @@ class PaymentService:
             cart_id=cart.id,
             meta_info=json.dumps(request.metadata) if request.metadata else None,
         )
-        cart.user_id = request.customer_email
-
-        self.session.add(payment_tx)
-        await self.session.flush()
+        # Preserve session_id for seamless redirect back to chat
+        session_id_to_redirect = (
+            (request.metadata or {}).get("session_id")
+            or cart.user_id
+            or request.customer_email
+        )
 
         # Build redirect URL - use settings or fallback
         callback_base = settings.flutterwave_callback_url or f"{settings.app_base_url}/payments/callback"
         sep = "&" if "?" in callback_base else "?"
-        redirect_url = f"{callback_base}{sep}tx_ref={tx_ref}&session_id={cart.user_id}"
+        redirect_url = f"{callback_base}{sep}tx_ref={tx_ref}&session_id={session_id_to_redirect}"
 
 
         # Initialize payment with gateway
