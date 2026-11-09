@@ -518,6 +518,34 @@ class CommerceChatApp {
                     tx_ref: data.tx_ref,
                     state: data
                 });
+
+                // Server-side chat restoration fallback if local storage had no history
+                if (this.chatHistory.length === 0 && data.messages && Array.isArray(data.messages)) {
+                    const restored = [];
+                    for (const m of data.messages) {
+                        const type = m.type || m.role;
+                        const text = m.content || '';
+                        if (type === 'human' || type === 'user') {
+                            if (text) restored.push({ role: 'user', content: text, toolCalls: [] });
+                        } else if (type === 'ai' || type === 'assistant') {
+                            const tc = (m.tool_calls || []).map(t => typeof t === 'string' ? t : (t.name || 'tool'));
+                            if (text || tc.length > 0) {
+                                restored.push({ role: 'assistant', content: text, toolCalls: tc });
+                            }
+                        }
+                    }
+                    if (restored.length > 0) {
+                        this.chatHistory = restored;
+                        try {
+                            localStorage.setItem('apex_commerce_chat_' + this.sessionId, JSON.stringify(this.chatHistory));
+                        } catch (_) {}
+                        this.chatMessages.innerHTML = '';
+                        this.chatHistory.forEach(msg => {
+                            this.renderMessage(msg.role, msg.content, msg.toolCalls, false);
+                        });
+                        this.scrollToBottom();
+                    }
+                }
             }
         } catch (_) {}
     }
