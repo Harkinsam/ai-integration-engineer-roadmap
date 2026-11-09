@@ -127,8 +127,11 @@ class CartService:
         from mentorship_lab.models import CartItem
 
         cart = await self.repo.get_active_by_user(user_id)
-        if not cart and customer_email:
-            cart = await self.repo.get_active_by_user(customer_email)
+        if (not cart or not cart.items) and customer_email and customer_email != user_id:
+            email_cart = await self.repo.get_active_by_user(customer_email)
+            if email_cart and email_cart.items:
+                cart = email_cart
+
         if not cart:
             raise ValueError("No active cart found")
 
@@ -142,8 +145,8 @@ class CartService:
             .options(selectinload(Cart.items).selectinload(CartItem.product))
         )
         result = await self.session.execute(stmt)
-        cart = result.scalar_one()
-        if not cart.items:
+        cart = result.scalars().first()
+        if not cart or not cart.items:
             raise ValueError("Cart is empty")
 
         # Create payment service and initiate payment

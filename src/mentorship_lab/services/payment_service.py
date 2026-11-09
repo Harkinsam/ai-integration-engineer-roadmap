@@ -89,6 +89,9 @@ class PaymentService:
             cart_id=cart.id,
             meta_info=json.dumps(request.metadata) if request.metadata else None,
         )
+        self.session.add(payment_tx)
+        await self.session.flush()
+
         # Preserve session_id for seamless redirect back to chat
         session_id_to_redirect = (
             (request.metadata or {}).get("session_id")
@@ -128,6 +131,7 @@ class PaymentService:
             payment_tx.status = PaymentStatus.INITIATED
 
             await self.session.commit()
+            await self.session.refresh(payment_tx)
 
             logger.info(f"Payment initiated: {tx_ref} for cart {cart.id}, amount: {total_kobo} kobo")
 
@@ -142,6 +146,7 @@ class PaymentService:
             payment_tx.status = PaymentStatus.FAILED
             payment_tx.error_message = str(e)
             await self.session.commit()
+            await self.session.refresh(payment_tx)
 
             logger.error(f"Payment initiation failed for {tx_ref}: {e}")
             raise

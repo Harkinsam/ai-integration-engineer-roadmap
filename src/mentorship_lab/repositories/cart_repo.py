@@ -20,11 +20,21 @@ class CartRepository:
         return result.scalar_one_or_none()
 
     async def get_active_by_user(self, user_id: str) -> Cart | None:
-        stmt = select(Cart).where(
-            Cart.user_id == user_id, Cart.is_active
-        ).options(selectinload(Cart.items).selectinload(CartItem.product))
+        stmt = (
+            select(Cart)
+            .where(Cart.user_id == user_id, Cart.is_active)
+            .options(selectinload(Cart.items).selectinload(CartItem.product))
+            .order_by(Cart.id.desc())
+        )
         result = await self.session.execute(stmt)
-        return result.scalar_one_or_none()
+        carts = list(result.scalars().all())
+        if not carts:
+            return None
+        # Prefer the most recent cart that actually has items
+        for c in carts:
+            if c.items and len(c.items) > 0:
+                return c
+        return carts[0]
 
     async def create(self, user_id: str) -> Cart:
         cart = Cart(user_id=user_id)

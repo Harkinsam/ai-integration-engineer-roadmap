@@ -13,3 +13,4 @@ jobs:
       - name: Ping health endpoint
         run: |
           curl -s -f --max-time 30 https://apex-commerce-assistant.onrender.com/health || echo "Ping completed"
+
