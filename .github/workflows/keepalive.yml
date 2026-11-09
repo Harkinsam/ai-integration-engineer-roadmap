@@ -7,10 +7,10 @@ on:
   workflow_dispatch:
 
 jobs:
-  keep-alive:
+  keepalive:
     runs-on: ubuntu-latest
     steps:
       - name: Ping health endpoint
         run: |
-          curl -s -f --max-time 30 https://apex-commerce-assistant.onrender.com/health || echo "Ping completed"
-
+          response=$(curl -s -w "\nHTTP_STATUS:%{http_code}" --max-time 60 "https://apex-commerce-assistant.onrender.com/health")
+          echo "$response"
