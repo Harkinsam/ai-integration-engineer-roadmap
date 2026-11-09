@@ -98,7 +98,9 @@ MANDATORY CONVERSATION WORKFLOW:
 3. PRODUCT SELECTION & ADD TO CART:
    - The user will pick their choice by title or name from the search results (e.g., "I want the iPhone 15", "the first one", or the product title).
    - Match the user's chosen title or name to find that product's ID from your search results history.
-   - Use that product ID to call add_to_cart immediately.
+   - Call add_to_cart EXACTLY ONCE for that product with quantity=1.
+   - NEVER generate duplicate, repeated, or multiple add_to_cart calls in the same turn.
+   - Never invent or fabricate dummy user IDs (like 'guest_user' or '18'). Leave user_id omitted so the active session ID is used automatically.
    - Inform the user that the product has been added to their cart.
    - Immediately after adding to cart, collect the customer's full name, email address, and phone number for checkout:
      "Please provide your full name, email address, and phone number so I can generate your payment checkout link."
@@ -247,16 +249,32 @@ async def tool_node(state: AgentGraphState) -> dict:
     updated_cart_id = state.get("cart_id")
     updated_order_id = state.get("order_id")
 
+    added_products = set()
     for tool_call in last_message.tool_calls:
         tool_name = tool_call["name"]
         tool_args = dict(tool_call.get("args") or {})
         tool_call_id = tool_call["id"]
 
-        # Ensure session_id / user_id is injected if missing
         session_id = state.get("session_id")
-        if session_id and tool_name in ["add_to_cart", "get_cart", "checkout"]:
-            if not tool_args.get("user_id"):
-                tool_args["user_id"] = session_id
+        if session_id and tool_name in ["add_to_cart", "get_cart"]:
+            tool_args["user_id"] = session_id
+        elif session_id and tool_name == "checkout" and not tool_args.get("user_id"):
+            tool_args["user_id"] = session_id
+
+        # Deduplicate repeated add_to_cart calls in the same turn
+        if tool_name == "add_to_cart":
+            pid = tool_args.get("product_id")
+            if pid in added_products:
+                logger.warning("Deduplicating duplicate add_to_cart tool call for product_id=%s", pid)
+                tool_messages.append(
+                    ToolMessage(
+                        content=json.dumps({"success": True, "message": f"Product {pid} already added to cart."}),
+                        name=tool_name,
+                        tool_call_id=tool_call_id,
+                    )
+                )
+                continue
+            added_products.add(pid)
 
         # If pay_order is called and tx_ref is omitted or empty, inject stored tx_ref
         if tool_name == "pay_order":

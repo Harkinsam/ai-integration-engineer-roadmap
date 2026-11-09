@@ -111,6 +111,10 @@ async def ingest_products() -> int:
 
     # 4. Upsert to ChromaDB
     client = get_chroma_client()
+    try:
+        client.delete_collection(name=rag_settings.collection_name)
+    except Exception:
+        pass
     collection = get_or_create_collection(client)
 
     logger.info("Upserting %d documents to Chroma collection '%s'", len(ids), rag_settings.collection_name)
