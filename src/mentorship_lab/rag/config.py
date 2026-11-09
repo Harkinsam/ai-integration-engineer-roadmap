@@ -27,12 +27,11 @@ class RagSettings(BaseSettings):
     # ChromaDB persistence directory (anchored to repository root)
     chroma_path: str = DEFAULT_CHROMA_PATH
 
-    # Collection name for product embeddings
-    collection_name: str = "products"
+    # Collection name for product embeddings (Gemini 3072-dim vectors)
+    collection_name: str = "products_gemini"
 
-    # Embedding model (sentence-transformers, runs locally, no API key)
-    # all-MiniLM-L6-v2: 384-dim, fast, good quality for semantic search
-    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+    # Embedding model (Google Gemini cloud API)
+    embedding_model: str = "models/gemini-embedding-001"
 
     # Default number of results for semantic search
     default_top_k: int = 5
