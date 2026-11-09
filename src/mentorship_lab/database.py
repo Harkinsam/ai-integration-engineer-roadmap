@@ -70,9 +70,11 @@ AsyncSessionLocal = async_sessionmaker(
 
 
 async def init_db() -> None:
-    """Initialize database - verify connection only (Alembic handles schema)."""
+    """Initialize database and ensure all tables exist."""
+    import mentorship_lab.models  # noqa: F401 - ensure models are registered on Base
     async with engine.begin() as conn:
         await conn.execute(text("SELECT 1"))
+        await conn.run_sync(Base.metadata.create_all)
 
 
 async def create_all_tables() -> None:
