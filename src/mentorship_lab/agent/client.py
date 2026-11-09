@@ -6,6 +6,7 @@ All tools use this client to communicate with the commerce APIs.
 """
 
 import logging
+import os
 from typing import Any, Dict, Optional
 
 import httpx
