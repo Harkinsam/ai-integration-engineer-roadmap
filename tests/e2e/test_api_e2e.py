@@ -14,4 +14,7 @@ def client() -> TestClient:
 def test_health_endpoint(client: TestClient) -> None:
     r = client.get("/health")
     assert r.status_code == 200
-    assert r.json() == {"status": "ok"}
+    data = r.json()
+    assert data["status"] == "ok"
+    assert "database" in data
+    assert "environment" in data
