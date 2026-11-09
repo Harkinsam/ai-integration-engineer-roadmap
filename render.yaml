@@ -2,6 +2,7 @@ services:
   - type: web
     name: apex-commerce-assistant
     runtime: python
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn mentorship_lab.main:app --host 0.0.0.0 --port $PORT
     envVars:
