@@ -65,6 +65,10 @@ class PaymentTransaction(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     tx_ref: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
     gateway_ref: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    gateway_tx_ref: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    gateway_transaction_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    payment_link: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     gateway: Mapped[PaymentGateway] = mapped_column(
         Enum(PaymentGateway), nullable=False, default=PaymentGateway.FLUTTERWAVE
     )

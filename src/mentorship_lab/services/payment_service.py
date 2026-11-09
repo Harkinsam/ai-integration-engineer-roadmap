@@ -119,6 +119,7 @@ class PaymentService:
             gateway_response = await self.gateway.initialize_payment(gateway_request)
 
             # Update payment transaction with gateway response
+            payment_tx.gateway_ref = gateway_response.gateway_ref
             payment_tx.gateway_tx_ref = gateway_response.gateway_ref
             payment_tx.gateway_transaction_id = gateway_response.gateway_ref
             payment_tx.payment_link = gateway_response.payment_url
