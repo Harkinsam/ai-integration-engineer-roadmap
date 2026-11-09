@@ -59,6 +59,7 @@ engine = create_async_engine(
     clean_db_url,
     echo=settings.db_echo,
     pool_pre_ping=True,
+    pool_recycle=1800,
     connect_args=connect_args,
 )
 
