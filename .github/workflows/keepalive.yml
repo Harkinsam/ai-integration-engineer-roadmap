@@ -18,3 +18,4 @@ jobs:
           echo "Pinging Render health endpoint..."
           curl -s -w "\nHTTP Status: %{http_code}\n" --max-time 60 "https://apex-commerce-assistant.onrender.com/health" || true
           echo "Keep-alive ping completed successfully."
+
