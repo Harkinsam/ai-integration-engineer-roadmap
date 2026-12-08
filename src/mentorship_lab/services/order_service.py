@@ -1,14 +1,12 @@
 """Order service - business logic for order operations."""
 
-import asyncio
 import logging
 import uuid
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING
 
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from mentorship_lab.models.cart import Cart, CartItem
 from mentorship_lab.models.payment import (
@@ -17,12 +15,9 @@ from mentorship_lab.models.payment import (
     Order,
     OrderItem,
     OrderStatus,
-    PaymentTransaction,
     PaymentStatus,
+    PaymentTransaction,
 )
-
-if TYPE_CHECKING:
-    from mentorship_lab.services.email_service import EmailService
 
 logger = logging.getLogger(__name__)
 
@@ -128,9 +123,6 @@ class OrderService:
         await self.session.refresh(order, ["items", "fulfillment", "payment_transaction"])
 
         logger.info(f"Order created: {order.order_number} from payment {payment_tx.tx_ref}")
-
-        # Send confirmation email (placeholder)
-        await self._send_order_confirmation(order)
 
         return order
 
@@ -250,62 +242,3 @@ class OrderService:
         logger.info(f"Fulfillment updated for order {order.order_number}")
 
         return fulfillment
-
-    async def _send_order_confirmation(self, order: Order) -> None:
-        """Send order confirmation email in background (non-blocking)."""
-        # Run in background to not block order creation response
-        asyncio.create_task(self._send_order_confirmation_bg(order))
-
-    async def _send_order_confirmation_bg(self, order: Order) -> None:
-        """Background task to send order confirmation email."""
-        try:
-            # Import here to avoid circular import
-            from mentorship_lab.services.email_service import email_service
-
-            await email_service.send_order_confirmation(order)
-        except Exception as e:
-            logger.error(f"Background email send failed for order {order.order_number}: {e}")
-
-
-class EmailService:
-    """Email service placeholder for sending notifications.
-
-    In production, integrate with:
-    - SendGrid
-    - Mailgun
-    - AWS SES
-    - Postmark
-    - Or any SMTP provider
-    """
-
-    async def send_order_confirmation(self, order: Order) -> None:
-        """Send order confirmation email.
-
-        Args:
-            order: Order to send confirmation for
-        """
-        # TODO: Implement actual email sending
-        logger.info(
-            f"EMAIL PLACEHOLDER: Order confirmation sent to {order.customer_email}\n"
-            f"  Order: {order.order_number}\n"
-            f"  Total: {order.total / 100:.2f} {order.currency}\n"
-            f"  Items: {len(order.items)}"
-        )
-
-    async def send_fulfillment_notification(self, fulfillment: Fulfillment, order: Order) -> None:
-        """Send fulfillment notification email."""
-        logger.info(
-            f"EMAIL PLACEHOLDER: Fulfillment notification sent to {order.customer_email}\n"
-            f"  Order: {order.order_number}\n"
-            f"  Tracking: {fulfillment.tracking_number}\n"
-            f"  Carrier: {fulfillment.carrier}\n"
-            f"  Status: {fulfillment.status}"
-        )
-
-    async def send_payment_failed(self, payment_tx: PaymentTransaction) -> None:
-        """Send payment failed notification."""
-        logger.info(
-            f"EMAIL PLACEHOLDER: Payment failed notification to {payment_tx.customer_email}\n"
-            f"  Transaction: {payment_tx.tx_ref}\n"
-            f"  Amount: {payment_tx.amount:.2f} {payment_tx.currency}"
-        )

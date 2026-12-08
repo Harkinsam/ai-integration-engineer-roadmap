@@ -174,22 +174,3 @@ async def initiate_checkout(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to initiate checkout: {str(e)}",
         )
-
-
-@router.post(
-    "/checkout",
-    response_model=CartRead,
-    summary="Checkout - deactivate cart (legacy)",
-)
-async def checkout(
-    service: Annotated[CartService, Depends(get_cart_service)],
-    user_id: str = "anonymous",
-) -> CartRead:
-    """Checkout - deactivate the current cart (for order creation).
-
-    Note: Use /checkout/initiate for payment flow instead.
-    """
-    cart = await service.checkout(user_id)
-    if not cart:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No active cart found")
-    return cart

@@ -162,19 +162,6 @@ class CartService:
 
         return response
 
-    async def checkout(self, user_id: str) -> CartRead | None:
-        """Checkout - deactivate cart (for order creation).
-
-        Deprecated: Use initiate_checkout instead for payment flow.
-        """
-        cart = await self.repo.get_active_by_user(user_id)
-        if not cart:
-            return None
-
-        await self.repo.deactivate(cart.id)
-        cart = await self.repo.get_by_id(cart.id)
-        return await self._cart_to_read(cart)
-
     async def _cart_to_read(self, cart: Cart) -> CartRead:
         """Convert Cart model to CartRead schema."""
         items = []

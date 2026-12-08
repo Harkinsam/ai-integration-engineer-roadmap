@@ -1,131 +1,87 @@
-"""
-FastAPI Application Entrypoint
+"""FastAPI application entrypoint."""
 
-This is the main   entry point for the Mentorship Lab API.
-It configures the FastAPI app, database lifecycle, and health checks.
-
-Run options:
-    # Direct (reads .env for host/port)
-    python -m mentorship_lab.main
-
-    # Via uvicorn CLI (overrides .env)
-    uvicorn mentorship_lab.main:app --reload --port 3000
-"""
-
+import logging
 import os
-# Restrict thread pools to 1 to stay within Render 512MB RAM free tier
-os.environ["OMP_NUM_THREADS"] = "1"
-os.environ["MKL_NUM_THREADS"] = "1"
-os.environ["OPENBLAS_NUM_THREADS"] = "1"
-os.environ["TOKENIZERS_PARALLELISM"] = "false"
-
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-import logging
-from fastapi import Depends, FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, HTMLResponse
-from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
-from mentorship_lab.agent.client import close_backend_client
-from mentorship_lab.config import settings
-from mentorship_lab.database import close_db, get_db, init_db
-from mentorship_lab.agent import agent_router
-from mentorship_lab.rag import rag_router
-from mentorship_lab.routers import cart_router, order_router, payment_router, products_router
+from fastapi import Depends, FastAPI, Request  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import FileResponse, HTMLResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+from sqlalchemy.ext.asyncio import AsyncSession  # noqa: E402
 
-# Configure logging
+from mentorship_lab.agent import agent_router  # noqa: E402
+from mentorship_lab.agent.client import close_backend_client  # noqa: E402
+from mentorship_lab.config import settings  # noqa: E402
+from mentorship_lab.database import close_db, get_db, init_db  # noqa: E402
+from mentorship_lab.rag import rag_router  # noqa: E402
+from mentorship_lab.routers import (  # noqa: E402
+    cart_router,
+    order_router,
+    payment_router,
+    products_router,
+)
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
 )
 
+STATIC_DIR = Path(__file__).parent / "static"
 
-# =============================================================================
-# LIFESPAN MANAGEMENT
-# =============================================================================
-# The lifespan context manager handles application startup and shutdown.
-# FastAPI calls this automatically when the app starts/stops.
-# This replaces the old @app.on_event("startup") / @app.on_event("shutdown").
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """
-    Application lifespan handler.
-
-    STARTUP (before yield):
-        - init_db(): Verifies database connection (migrations handle schema via Alembic).
-    SHUTDOWN (after yield):
-        - close_db(): Disposes the SQLAlchemy async engine connection pool.
-    """
-    # Startup: Initialize database (verify connection)
+    """Manage database and HTTP client resources across the application lifecycle."""
     await init_db()
-
-    # Application runs here (yield passes control to FastAPI so port opens immediately)
     yield
-
-    # Shutdown: Clean up database connections
     await close_db()
     await close_backend_client()
 
 
-# =============================================================================
-# FASTAPI APPLICATION INSTANCE
-# =============================================================================
-# Create the main FastAPI application.
-# - title/version/description: Used in auto-generated OpenAPI docs (/docs, /redoc)
-# - lifespan: Registers our startup/shutdown handler above
 app = FastAPI(
-    title="Mentorship Lab API",
+    title=settings.app_name,
     version="0.1.0",
-    description="Grows from Stage 2 (REST) through agents and integration milestones.",
+    description="E-commerce API with semantic search, Flutterwave payments, and AI assistant.",
     lifespan=lifespan,
 )
 
+cors_origins = settings.cors_origins or (
+    [settings.app_base_url] if settings.app_env == "production" else ["*"]
+)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_credentials="*" not in cors_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Include routers
-app.include_router(products_router)
-app.include_router(cart_router)
-app.include_router(payment_router)
-app.include_router(order_router)
-app.include_router(rag_router)
-app.include_router(agent_router)
+for router in (
+    products_router,
+    cart_router,
+    payment_router,
+    order_router,
+    rag_router,
+    agent_router,
+):
+    app.include_router(router)
 
-# Mount static files for frontend UI
-STATIC_DIR = Path(__file__).parent / "static"
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
-
-# =============================================================================
-# HEALTH CHECK ENDPOINT
-# =============================================================================
 @app.get("/health", tags=["health"])
 async def health(db: AsyncSession = Depends(get_db)) -> dict[str, str]:
-    """
-    Health check endpoint.
-
-    Returns:
-        - status: "ok" if app is running
-        - database: "connected" if DB query succeeds, "disconnected" otherwise
-        - environment: Current environment from settings (development/production)
-
-    Dependency Injection:
-        - db: AsyncSession from get_db() (request-scoped database session)
-              FastAPI automatically calls get_db() and passes the session here.
-    """
+    """Verify API and database connectivity."""
     try:
-        # Simple query to verify database connectivity
         await db.execute(text("SELECT 1"))
         db_status = "connected"
     except Exception:
@@ -138,62 +94,31 @@ async def health(db: AsyncSession = Depends(get_db)) -> dict[str, str]:
     }
 
 
-# =============================================================================
-# ROOT ENDPOINT
-# =============================================================================
 @app.get("/", tags=["root"])
 async def root(request: Request):
-    """Root endpoint serving the interactive chat UI (or API info for JSON clients)."""
+    """Serve the chat UI for browser requests or API metadata for JSON clients."""
     index_file = STATIC_DIR / "index.html"
     accept = request.headers.get("accept", "")
     if index_file.exists() and ("text/html" in accept or "*/*" in accept):
         return FileResponse(index_file)
-    return {"message": "Mentorship Lab API", "version": "0.1.0"}
+    return {"message": settings.app_name, "version": "0.1.0"}
 
 
-# =============================================================================
-# CHAT UI (Interactive Testing Suite)
-# =============================================================================
 @app.get("/chat", tags=["chat"])
 async def chat_ui():
-    """Interactive testing chat UI for the Commerce Assistant Agent."""
+    """Serve the commerce assistant chat UI (also used as payment callback redirect target)."""
     index_file = STATIC_DIR / "index.html"
     if index_file.exists():
         return FileResponse(index_file)
     return HTMLResponse("<h1>Chat UI not found</h1>", status_code=404)
 
 
-
-# =============================================================================
-# APPLICATION FACTORY
-# =============================================================================
-def create_app() -> FastAPI:
-    """
-    Factory function to create the FastAPI app.
-
-    Useful for:
-        - Testing (create fresh app instances)
-        - ASGI servers that need a callable (gunicorn, uvicorn)
-        - Multiple app instances with different configs
-    """
-    return app
-
-
-# =============================================================================
-# DIRECT EXECUTION ENTRY POINT
-# =============================================================================
-# This block runs ONLY when you execute: python -m mentorship_lab.main
-# It does NOT run when imported by uvicorn or other modules.
 if __name__ == "__main__":
     import uvicorn
 
-    # Start the ASGI server using settings from .env (via config.py)
-    # - host: APP_HOST from .env (default: 127.0.0.1)
-    # - port: APP_PORT from .env (default: 8000)
-    # - reload: Enable auto-reload on code changes (development only)
     uvicorn.run(
         "mentorship_lab.main:app",
         host=settings.app_host,
         port=settings.app_port,
-        reload=True,
+        reload=settings.debug,
     )

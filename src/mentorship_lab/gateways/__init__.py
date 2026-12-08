@@ -7,7 +7,6 @@ from mentorship_lab.gateways.base import (
     PaymentInitResponse,
     PaymentVerifyResponse,
 )
-from mentorship_lab.gateways.factory import PaymentGatewayFactory, get_payment_gateway
 from mentorship_lab.gateways.flutterwave import FlutterwaveGateway
 
 __all__ = [
@@ -16,7 +15,5 @@ __all__ = [
     "PaymentInitRequest",
     "PaymentInitResponse",
     "PaymentVerifyResponse",
-    "PaymentGatewayFactory",
-    "get_payment_gateway",
     "FlutterwaveGateway",
 ]

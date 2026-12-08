@@ -1,6 +1,5 @@
 import ssl
 import sys
-from contextlib import asynccontextmanager
 from urllib.parse import parse_qs, urlencode, urlparse, urlunparse
 
 from sqlalchemy import text
@@ -71,48 +70,16 @@ AsyncSessionLocal = async_sessionmaker(
 
 
 async def init_db() -> None:
-    """Initialize database and ensure all tables and columns exist."""
-    import mentorship_lab.models  # noqa: F401 - ensure models are registered on Base
+    """Verify database connectivity and ensure all application tables exist."""
+    import mentorship_lab.models  # noqa: F401 - register models on Base
+
     async with engine.begin() as conn:
         await conn.execute(text("SELECT 1"))
-        await conn.run_sync(Base.metadata.create_all)
-
-        # Ensure column compatibility and defaults across legacy schema
-        try:
-            await conn.execute(text("ALTER TABLE orders MODIFY COLUMN subtotal INT DEFAULT 0;"))
-        except Exception:
-            pass
-        try:
-            await conn.execute(text("ALTER TABLE orders MODIFY COLUMN total INT DEFAULT 0;"))
-        except Exception:
-            pass
-        try:
-            await conn.execute(text("ALTER TABLE orders ADD COLUMN total_amount INT DEFAULT NULL;"))
-        except Exception:
-            pass
-        try:
-            await conn.execute(text("ALTER TABLE payment_transactions ADD COLUMN gateway_ref VARCHAR(100) DEFAULT NULL;"))
-        except Exception:
-            pass
-
-
-async def create_all_tables() -> None:
-    """Create all tables - use only for tests or fresh DB setup."""
-    async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
 
 
 async def close_db() -> None:
     await engine.dispose()
-
-
-@asynccontextmanager
-async def lifespan_db():
-    await init_db()
-    try:
-        yield
-    finally:
-        await close_db()
 
 
 async def get_db() -> AsyncSession:
